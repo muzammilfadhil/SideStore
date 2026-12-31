@@ -500,7 +500,7 @@ final class BonjourDiscoveryManager: NSObject, ObservableObject, NetServiceDeleg
                 }
             }
             
-            await MainActor.run {
+            await MainActor.run { [allAddresses] in
                 guard self.isResolving, self.resolvedService == nil else { return }
                 
                 self.resolvedService = ResolvedServiceInfo(

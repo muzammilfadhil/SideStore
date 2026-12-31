@@ -11,17 +11,37 @@ import SideSign
 
 enum AnisetteProvider {
     static func fetch(handler: AnisetteServerHandler? = nil) async throws -> ALTAnisetteData {
-        if UserDefaults.standard.useOnDeviceAnisette {
+        let useOnDeviceAnisette = UserDefaults.standard.useOnDeviceAnisette
+        if useOnDeviceAnisette {
             debugLog("[AnisetteProvider] Fetching anisette via On-Device Anisette (ODA)...")
-            return try await OnDeviceAnisetteManager.shared.fetchAnisetteData()
-        } else {
-            debugLog("[AnisetteProvider] Fetching anisette via remote server...")
-            return try await fetchRemote(handler: handler)
+            do {
+                return try await OnDeviceAnisetteManager.shared.fetchAnisetteData()
+            } catch let error as NSError
+                where (error.domain == NSURLErrorDomain || error.domain == "kCFErrorDomainCFNetwork")
+                    && error.code == URLError.Code.cannotConnectToHost.rawValue {
+                debugLog("[AnisetteProvider] Could not connect to the ODA host. Trying remote anisette.")
+            }
+        }
+
+        debugLog("[AnisetteProvider] Fetching anisette via remote server...")
+        // ODA and remote provisioning use the same Keychain slot when selected in Settings.
+        let reuseProvisioning = !useOnDeviceAnisette
+        do {
+            return try await fetchRemote(handler: handler, reuseProvisioning: reuseProvisioning)
+        } catch SideSign.AnisetteError.badServerResponse(let statusCode, _) where statusCode == 502 {
+            debugLog("[AnisetteProvider] Remote anisette returned HTTP 502. Retrying once.")
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+            return try await fetchRemote(handler: handler, reuseProvisioning: reuseProvisioning)
         }
     }
 
-    private static func fetchRemote(handler: AnisetteServerHandler? = nil) async throws -> ALTAnisetteData {
-        let serverUrlStrings = await AnisetteServersManager.shared.getActiveServerURLs()
+    private static func fetchRemote(handler: AnisetteServerHandler?, reuseProvisioning: Bool) async throws -> ALTAnisetteData {
+        let manager = AnisetteServersManager.shared
+        var serverUrlStrings = await manager.getActiveServerURLs()
+        if serverUrlStrings.isEmpty {
+            _ = try await manager.syncWithRemote()
+            serverUrlStrings = await manager.getActiveServerURLs()
+        }
         let servers = serverUrlStrings.compactMap { URL(string: $0) }
         guard !servers.isEmpty else {
             throw AnisetteError.noServersConfigured
@@ -31,7 +51,7 @@ enum AnisetteProvider {
         let startIndex = servers.firstIndex(where: { $0.absoluteString == lastServer }) ?? 0
 
         let provider = SideSign.AnisetteDataManager.shared
-        let existingBlob = AnisetteConfigManager.shared.anisetteAdiBlob.flatMap { Data(base64Encoded: $0) }
+        let existingBlob = reuseProvisioning ? AnisetteConfigManager.shared.anisetteAdiBlob.flatMap { Data(base64Encoded: $0) } : nil
         let identifier = await AnisetteConfigManager.shared.resolveDeviceIdentifier()
         let headers = await AnisetteConfigManager.shared.makeRequestHeaders()
 
@@ -63,7 +83,7 @@ enum AnisetteProvider {
             }
         )
 
-        if let freshBlob = newAdiBlob {
+        if reuseProvisioning, let freshBlob = newAdiBlob {
             AnisetteConfigManager.shared.anisetteAdiBlob = freshBlob.base64EncodedString()
         }
 
