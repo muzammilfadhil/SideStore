@@ -189,20 +189,27 @@ ifneq ($(strip $(BUNDLE_ID_SUFFIX)),)
 COMMON_BUILD_SETTINGS += BUNDLE_ID_SUFFIX=$(BUNDLE_ID_SUFFIX)
 endif
 
-.PHONY: apply-minimuxer-patch
-apply-minimuxer-patch:
-	@git -C Dependencies/minimuxer rev-parse --show-prefix | grep -qx ''
-	@if ! git -C Dependencies/minimuxer apply --reverse --check ../../scripts/ci/minimuxer-swift-warnings.patch >/dev/null 2>&1; then \
-		git -C Dependencies/minimuxer apply ../../scripts/ci/minimuxer-swift-warnings.patch; \
-	fi
+.PHONY: apply-dependency-patches
+apply-dependency-patches:
+	@set -e; for dependency in minimuxer SideSign; do \
+		path="Dependencies/$$dependency"; \
+		case "$$dependency" in \
+			minimuxer) patch="../../scripts/ci/minimuxer-swift-warnings.patch" ;; \
+			SideSign) patch="../../scripts/ci/sidesign-authentication.patch" ;; \
+		esac; \
+		git -C "$$path" rev-parse --show-prefix | grep -qx ''; \
+		if ! git -C "$$path" apply --reverse --check "$$patch" >/dev/null 2>&1; then \
+			git -C "$$path" apply "$$patch"; \
+		fi; \
+	done
 
-build: apply-minimuxer-patch
+build: apply-dependency-patches
 	@echo ">>>>>>>>> BUILD_CONFIG is set to '$(BUILD_CONFIG)', Building for $(BUILD_CONFIG) mode! <<<<<<<<<<"
 	@echo ""
 	@xcodebuild archive -archivePath ./SideStore \
 		$(COMMON_BUILD_SETTINGS)
 
-build-and-test: apply-minimuxer-patch
+build-and-test: apply-dependency-patches
 	@rm -rf build/tests/test-results.xcresult
 	@echo ">>>>>>>>> BUILD_CONFIG is set to '$(BUILD_CONFIG)', Building for $(BUILD_CONFIG) mode! <<<<<<<<<<"
 	@echo ""
@@ -213,7 +220,7 @@ build-and-test: apply-minimuxer-patch
     	-enableCodeCoverage YES \
 		$(COMMON_BUILD_SETTINGS)
 
-build-tests: apply-minimuxer-patch
+build-tests: apply-dependency-patches
 	@rm -rf build/tests/test-results.xcresult
 	@echo ">>>>>>>>> BUILD_CONFIG is set to '$(BUILD_CONFIG)', Building Tests for $(BUILD_CONFIG) mode! <<<<<<<<<<"
 	@echo ""

@@ -24,9 +24,10 @@ final class RemoveAppOperation: BasePipelineOperation<InstallAppOperationContext
         }
         
         let backgroundContext = self.context.dbBackgroundContext
+        let appObjectID = installedApp.objectID
         
         await backgroundContext.perform {
-            let installedAppInContext = backgroundContext.object(with: installedApp.objectID) as! InstalledApp
+            let installedAppInContext = backgroundContext.object(with: appObjectID) as! InstalledApp
             CacheResignedMetadataOperation.clearCustomizations(for: installedAppInContext)
             backgroundContext.delete(installedAppInContext)
         }

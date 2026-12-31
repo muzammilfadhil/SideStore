@@ -77,11 +77,11 @@ final class StageBackupAppOperation: BasePipelineOperation<InstallAppOperationCo
         context.additionalEntitlements[.appGroups] = targetAppGroups
 
         let installedAppUTI: [String: any Sendable] = [
-            "UTTypeConformsTo": [],
+            "UTTypeConformsTo": [String](),
             "UTTypeDescription": "SideStore Backup App",
-            "UTTypeIconFiles": [],
+            "UTTypeIconFiles": [String](),
             "UTTypeIdentifier": targetApp.installedBackupAppUTI,
-            "UTTypeTagSpecification": [:]
+            "UTTypeTagSpecification": [String: [String]]()
         ]
 
         var exportedUTIs = sideBackupBundle.infoPlist[Bundle.Info.exportedUTIs] as? [[String: any Sendable]] ?? []

@@ -24,9 +24,10 @@ final class MarkAppInactiveOperation: BasePipelineOperation<InstallAppOperationC
         }
         
         let backgroundContext = self.context.dbBackgroundContext
+        let appObjectID = installedApp.objectID
         
         let result = await backgroundContext.perform {
-            let installedAppInContext = backgroundContext.object(with: installedApp.objectID) as! InstalledApp
+            let installedAppInContext = backgroundContext.object(with: appObjectID) as! InstalledApp
             installedAppInContext.isActive = false
             return installedAppInContext
         }

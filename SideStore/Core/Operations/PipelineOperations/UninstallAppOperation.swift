@@ -22,18 +22,15 @@ final class UninstallAppOperation: BasePipelineOperation<InstallAppOperationCont
         guard let installedApp = self.context.installedApp else {
             throw OperationError.invalidParameters("UninstallAppOperation.main: self.context.installedApp is nil")
         }
-        
-        
-        let bundleID = await installedApp.managedObjectContext?.perform { installedApp.bundleIdentifier }
-        if bundleID?.isAltStoreAppID == true {
-            throw OperationError.invalidParameters("SideStore cannot delete itself.")
-        }
-        
-        let resignedBundleIdentifier = await installedApp.managedObjectContext?.perform {
-            self.resignedBundleIdentifier(for: installedApp)
-        }
-        guard let resignedBundleIdentifier else {
+
+        guard installedApp.managedObjectContext != nil else {
             throw OperationError.invalidParameters("UninstallAppOperation: installedApp.managedObjectContext is nil")
+        }
+        let (bundleID, resignedBundleIdentifier) = await AsyncManaged(wrappedValue: installedApp).perform {
+            ($0.bundleIdentifier, $0.resignedBundleIdentifier)
+        }
+        if bundleID.isAltStoreAppID {
+            throw OperationError.invalidParameters("SideStore cannot delete itself.")
         }
         
         // send uninstall payload to device
@@ -48,9 +45,5 @@ final class UninstallAppOperation: BasePipelineOperation<InstallAppOperationCont
         
         self.setProgress(100)
         return installedApp
-    }
-    
-    private func resignedBundleIdentifier(for installedApp: InstalledApp) -> String {
-        installedApp.resignedBundleIdentifier
     }
 }

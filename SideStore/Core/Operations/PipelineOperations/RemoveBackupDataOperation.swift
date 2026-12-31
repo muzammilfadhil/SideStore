@@ -28,11 +28,12 @@ final class RemoveBackupDataOperation: BasePipelineOperation<InstallAppOperation
         }
         
         self.setProgress(30)
-        let backupDirectoryURL: URL? = await installedApp.managedObjectContext?.perform {
-            self.backupDirectoryURL(for: installedApp)
+        let (backupDirectoryURL, bundleID) = await AsyncManaged(wrappedValue: installedApp).perform {
+            let directory = $0.managedObjectContext == nil ? nil : FileManager.default.backupDirectoryURL(for: $0)
+            return (directory, $0.bundleIdentifier)
         }
         guard let backupDirectoryURL else {
-            throw OperationError.missingAppGroup(name: installedApp.bundleIdentifier)
+            throw OperationError.missingAppGroup(name: bundleID)
         }
         
         guard FileManager.default.fileExists(atPath: backupDirectoryURL.path) else {
@@ -50,10 +51,6 @@ final class RemoveBackupDataOperation: BasePipelineOperation<InstallAppOperation
         
         self.setProgress(100)
         return true
-    }
-    
-    private func backupDirectoryURL(for installedApp: InstalledApp) -> URL? {
-        FileManager.default.backupDirectoryURL(for: installedApp)
     }
     
     private func removeBackupItem(at url: URL, backupDirectoryURL: URL, coordinatorError: Error?) throws {

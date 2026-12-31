@@ -40,11 +40,11 @@ final class PerformBackupRestoreOperation: BasePipelineOperation<InstallAppOpera
             throw OperationError.invalidParameters("BackupRestoreAppOperation.execute: context.installedApp is nil")
         }
         
-        guard let context = installedApp.managedObjectContext else {
+        guard installedApp.managedObjectContext != nil else {
             throw OperationError.invalidParameters("BackupRestoreAppOperation: installedApp.managedObjectContext is nil")
         }
-        let (bundleID, fileURL, name, openAppURL) = context.performAndWait {
-            (installedApp.bundleIdentifier, installedApp.fileURL, installedApp.name, installedApp.openAppURL)
+        let (bundleID, fileURL, name, openAppURL) = await AsyncManaged(wrappedValue: installedApp).perform {
+            ($0.bundleIdentifier, $0.fileURL, $0.name, $0.openAppURL)
         }
         
         self.debugLog("[BackupRestoreAppOperation] Ready to open app and observe backup. InstalledApp: \(bundleID)")
